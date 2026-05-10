@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Study Assistant</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; }
+  .header { background: #1a1a1a; color: white; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+  .header h1 { font-size: 20px; font-weight: 600; }
+  .header span { font-size: 13px; opacity: 0.6; }
+  .container { max-width: 800px; margin: 0 auto; padding: 24px 16px; }
+  .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 16px; border: 1px solid #e8e8e8; }
+  .card-title { font-size: 14px; font-weight: 600; color: #666; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .api-row { display: flex; gap: 8px; }
+  input[type="password"], input[type="text"], textarea, select {
+    width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #ddd;
+    font-size: 14px; font-family: inherit; background: #fafafa; color: #1a1a1a;
+    transition: border 0.15s;
+  }
+  input:focus, textarea:focus { outline: none; border-color: #1a1a1a; background: white; }
+  .btn { padding: 10px 20px; border-radius: 8px; border: 1px solid #ddd; background: white; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.15s; white-space: nowrap; }
+  .btn:hover { background: #f0f0f0; }
+  .btn.primary { background: #1a1a1a; color: white; border-color: #1a1a1a; }
+  .btn.primary:hover { background: #333; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .tabs { display: flex; gap: 4px; background: #f0f0f0; padding: 4px; border-radius: 10px; margin-bottom: 20px; }
+  .tab { flex: 1; padding: 10px; border-radius: 8px; border: none; background: transparent; cursor: pointer; font-size: 14px; font-weight: 500; color: #666; transition: all 0.15s; }
+  .tab.active { background: white; color: #1a1a1a; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  .section { display: none; }
+  .section.active { display: block; }
+  .upload-area { border: 2px dashed #ddd; border-radius: 10px; padding: 32px; text-align: center; cursor: pointer; transition: all 0.15s; }
+  .upload-area:hover { border-color: #1a1a1a; background: #fafafa; }
+  .upload-icon { font-size: 36px; margin-bottom: 10px; }
+  .status { font-size: 13px; padding: 10px 14px; border-radius: 8px; margin-top: 10px; }
+  .status.success { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+  .status.error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+  .status.loading { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+  .result-box { background: #f8f8f8; border-radius: 10px; padding: 16px; font-size: 14px; line-height: 1.8; white-space: pre-wrap; max-height: 360px; overflow-y: auto; border: 1px solid #eee; }
+  .quiz-option { display: block; width: 100%; text-align: left; padding: 12px 16px; margin-bottom: 8px; border-radius: 8px; border: 1px solid #e0e0e0; background: white; cursor: pointer; font-size: 14px; transition: all 0.15s; }
+  .quiz-option:hover:not(:disabled) { background: #f5f5f5; border-color: #bbb; }
+  .quiz-option.correct { background: #f0fdf4; border-color: #16a34a; color: #16a34a; font-weight: 500; }
+  .quiz-option.wrong { background: #fef2f2; border-color: #dc2626; color: #dc2626; }
+  .q-num { font-size: 12px; color: #999; margin-bottom: 8px; }
+  .q-text { font-size: 16px; font-weight: 500; margin-bottom: 16px; line-height: 1.5; }
+  .q-card { background: white; border-radius: 10px; padding: 20px; margin-bottom: 12px; border: 1px solid #e8e8e8; }
+  .chat-box { height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding: 4px; }
+  .msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.6; max-width: 85%; }
+  .msg.user { background: #1a1a1a; color: white; align-self: flex-end; border-radius: 10px 10px 2px 10px; }
+  .msg.ai { background: white; border: 1px solid #e8e8e8; align-self: flex-start; border-radius: 10px 10px 10px 2px; }
+  .chat-row { display: flex; gap: 8px; }
+  .chat-row input { flex: 1; }
+  .score-card { text-align: center; padding: 32px; background: white; border-radius: 12px; border: 1px solid #e8e8e8; }
+  .score-num { font-size: 48px; font-weight: 700; margin-bottom: 8px; }
+  .score-label { font-size: 15px; color: #666; margin-bottom: 20px; }
+  .progress-bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin-bottom: 20px; }
+  .progress-fill { height: 100%; background: #1a1a1a; border-radius: 4px; transition: width 0.5s; }
+  .server-indicator { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 12px; border-radius: 20px; background: #f0f0f0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; }
+  .dot.green { background: #16a34a; }
+  .dot.red { background: #dc2626; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>📚 AI Study Assistant</h1>
+    <span>Final Year Project — Powered by Claude AI</span>
+  </div>
+  <div style="margin-left:auto;">
+    <span class="server-indicator" id="serverIndicator">
+      <span class="dot" id="serverDot"></span>
+      <span id="serverText">Checking...</span>
+    </span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- API Key -->
+  <div class="card">
+    <div class="card-title">API Configuration</div>
+    <div class="api-row">
+      <input type="password" id="apiKey" placeholder="Apna Claude API key paste karo (sk-ant-api03-...)" />
+      <button class="btn primary" onclick="saveKey()">Save Key</button>
+    </div>
+    <div id="keyStatus"></div>
+  </div>
+
+  <!-- Upload -->
+  <div class="card">
+    <div class="card-title">Study Material Upload</div>
+    <div class="upload-area" onclick="document.getElementById('fileInput').click()" id="uploadArea">
+      <div class="upload-icon">📄</div>
+      <div style="font-size:15px;font-weight:500;" id="uploadText">Click karke PDF ya TXT upload karo</div>
+      <div style="font-size:13px;color:#999;margin-top:6px;">PDF, TXT supported</div>
+    </div>
+    <input type="file" id="fileInput" accept=".pdf,.txt" style="display:none" onchange="handleFile(this)" />
+    <textarea id="pasteText" placeholder="Ya yahan apne notes directly paste karo..." style="margin-top:12px;height:90px;resize:vertical;"></textarea>
+    <div id="uploadStatus"></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('summary')">📝 Summary</button>
+    <button class="tab" onclick="switchTab('quiz')">🧠 Quiz</button>
+    <button class="tab" onclick="switchTab('chat')">💬 Chatbot</button>
+  </div>
+
+  <!-- Summary -->
+  <div id="summary" class="section active">
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+      <button class="btn primary" onclick="generateSummary()" id="summaryBtn">✨ Generate Summary</button>
+      <button class="btn" onclick="copyResult()">📋 Copy</button>
+    </div>
+    <div id="summaryStatus"></div>
+    <div id="summaryResult"></div>
+  </div>
+
+  <!-- Quiz -->
+  <div id="quiz" class="section">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
+      <span style="font-size:14px;color:#666;">Questions:</span>
+      <select id="qCount" style="width:80px;">
+        <option>3</option><option selected>5</option><option>7</option><option>10</option>
+      </select>
+      <button class="btn primary" onclick="generateQuiz()" id="quizBtn">🎯 Generate Quiz</button>
+    </div>
+    <div id="quizStatus"></div>
+    <div id="quizContainer"></div>
+    <div id="scoreContainer" style="display:none;"></div>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat" class="section">
+    <div class="card" style="padding:16px;">
+      <div class="chat-box" id="chatBox">
+        <div class="msg ai">Namaste! 👋 Apna PDF ya notes upload karo, phir koi bhi sawaal puchho. Main Hinglish mein samjhaunga!</div>
+      </div>
+      <div class="chat-row">
+        <input type="text" id="chatInput" placeholder="Koi bhi sawaal puchho..." onkeydown="if(event.key==='Enter')sendChat()" />
+        <button class="btn primary" onclick="sendChat()" id="chatBtn">Send ↑</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const BACKEND = 'http://127.0.0.1:8000';
+let extractedText = '';
+let quizData = [];
+let answered = 0, correct = 0;
+
+// Check server on load
+async function checkServer() {
+  try {
+    const res = await fetch(`${BACKEND}/docs`, { signal: AbortSignal.timeout(3000) });
+    if (res.ok) {
+      document.getElementById('serverDot').className = 'dot green';
+      document.getElementById('serverText').textContent = 'Server Connected';
+    }
+  } catch(e) {
+    document.getElementById('serverDot').className = 'dot red';
+    document.getElementById('serverText').textContent = 'Server Offline';
+  }
+}
+checkServer();
+setInterval(checkServer, 10000);
+
+function saveKey() {
+  const k = document.getElementById('apiKey').value.trim();
+  if (!k.startsWith('sk-ant')) {
+    showStatus('keyStatus', 'error', '❌ Invalid key format! sk-ant se shuru hona chahiye');
+    return;
+  }
+  window._apiKey = k;
+  showStatus('keyStatus', 'success', '✅ API Key saved successfully!');
+  setTimeout(() => document.getElementById('keyStatus').innerHTML = '', 3000);
+}
+
+function showStatus(id, type, msg) {
+  document.getElementById(id).innerHTML = `<div class="status ${type}">${msg}</div>`;
+}
+
+function getKey() { return window._apiKey || document.getElementById('apiKey').value.trim(); }
+
+function switchTab(t) {
+  document.querySelectorAll('.tab').forEach((el,i) => el.classList.toggle('active', ['summary','quiz','chat'][i]===t));
+  document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+  document.getElementById(t).classList.add('active');
+}
+
+async function handleFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('uploadText').textContent = '📄 ' + file.name;
+  showStatus('uploadStatus', 'loading', '⏳ File padh raha hoon...');
+  if (file.type === 'application/pdf') {
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const ab = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument(ab).promise;
+      let text = '';
+      for (let i = 1; i <= Math.min(pdf.numPages, 25); i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        text += content.items.map(s => s.str).join(' ') + '\n';
+      }
+      extractedText = text.trim();
+      showStatus('uploadStatus', 'success', `✅ PDF ready! ${pdf.numPages} pages, ${Math.round(extractedText.length/1000)}k characters extracted`);
+    } catch(e) {
+      showStatus('uploadStatus', 'error', '❌ PDF read error. Text paste karo neeche.');
+    }
+  } else {
+    extractedText = await file.text();
+    showStatus('uploadStatus', 'success', `✅ File loaded! ${Math.round(extractedText.length/1000)}k characters`);
+  }
+}
+
+function getContent() {
+  return document.getElementById('pasteText').value.trim() || extractedText;
+}
+
+async function callBackend(messages, maxTokens=1500) {
+  const key = getKey();
+  if (!key) { alert('Pehle API key save karo!'); return null; }
+  const res = await fetch(`${BACKEND}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ api_key: key, messages, max_tokens: maxTokens })
+  });
+  if (!res.ok) {
+    const e = await res.json();
+    throw new Error(e.detail || 'Backend error');
+  }
+  const data = await res.json();
+  return data.text;
+}
+
+async function generateSummary() {
+  const content = getContent();
+  if (!content) { alert('Pehle PDF upload karo ya text paste karo!'); return; }
+  const btn = document.getElementById('summaryBtn');
+  btn.disabled = true; btn.textContent = '⏳ Generating...';
+  showStatus('summaryStatus', 'loading', '🤖 AI summary bana raha hai, thoda wait karo...');
+  document.getElementById('summaryResult').innerHTML = '';
+  try {
+    const text = await callBackend([{ role: 'user', content: `Yeh content ka ek clear study summary banao. Hinglish (Hindi + English mix) mein likho. Formatting ke saath:\n\n📌 MAIN TOPIC:\n[topic]\n\n🔑 KEY POINTS:\n• point 1\n• point 2...\n\n📖 IMPORTANT TERMS:\n[terms]\n\n⭐ EXAM IMPORTANT:\n[points]\n\nContent:\n${content.slice(0,6000)}` }]);
+    document.getElementById('summaryStatus').innerHTML = '';
+    document.getElementById('summaryResult').innerHTML = `<div class="result-box">${text}</div>`;
+  } catch(e) {
+    showStatus('summaryStatus', 'error', `❌ Error: ${e.message}`);
+  }
+  btn.disabled = false; btn.textContent = '✨ Generate Summary';
+}
+
+function copyResult() {
+  const el = document.querySelector('.result-box');
+  if (el) { navigator.clipboard.writeText(el.textContent); alert('Copied!'); }
+}
+
+async function generateQuiz() {
+  const content = getContent();
+  if (!content) { alert('Pehle PDF upload karo ya text paste karo!'); return; }
+  const n = document.getElementById('qCount').value;
+  const btn = document.getElementById('quizBtn');
+  btn.disabled = true; btn.textContent = '⏳ Generating...';
+  showStatus('quizStatus', 'loading', `🤖 ${n} questions ban rahe hain...`);
+  document.getElementById('quizContainer').innerHTML = '';
+  document.getElementById('scoreContainer').style.display = 'none';
+  answered = 0; correct = 0; quizData = [];
+  try {
+    const raw = await callBackend([{ role: 'user', content: `Generate exactly ${n} multiple choice questions from the content below.\n\nRules:\n- Return ONLY a JSON array\n- No extra text, no markdown, no backticks\n- Format: [{"q":"question","options":["option A","option B","option C","option D"],"answer":0}]\n- "answer" must be index 0-3 of correct option\n- Questions should test understanding, not just memory\n\nContent:\n${content.slice(0,5000)}` }], 1800);
+    const clean = raw.replace(/```json|```/g,'').trim();
+    const start = clean.indexOf('[');
+    const end = clean.lastIndexOf(']');
+    quizData = JSON.parse(clean.slice(start, end+1));
+    document.getElementById('quizStatus').innerHTML = '';
+    renderQuiz();
+  } catch(e) {
+    showStatus('quizStatus', 'error', `❌ Error: ${e.message} — Dobara try karo`);
+  }
+  btn.disabled = false; btn.textContent = '🎯 Generate Quiz';
+}
+
+function renderQuiz() {
+  const c = document.getElementById('quizContainer');
+  c.innerHTML = quizData.map((q,qi) => `
+    <div class="q-card" id="qcard-${qi}">
+      <div class="q-num">Question ${qi+1} of ${quizData.length}</div>
+      <div class="q-text">${q.q}</div>
+      ${q.options.map((o,oi) => `<button class="quiz-option" id="opt-${qi}-${oi}" onclick="selectAnswer(${qi},${oi})">${String.fromCharCode(65+oi)}. ${o}</button>`).join('')}
+    </div>`).join('');
+}
+
+function selectAnswer(qi, selected) {
+  const q = quizData[qi];
+  const isCorrect = selected === q.answer;
+  if (isCorrect) correct++;
+  answered++;
+  for (let i = 0; i < q.options.length; i++) {
+    const el = document.getElementById(`opt-${qi}-${i}`);
+    el.disabled = true;
+    if (i === q.answer) el.classList.add('correct');
+    else if (i === selected && !isCorrect) el.classList.add('wrong');
+  }
+  if (answered === quizData.length) {
+    setTimeout(() => {
+      document.getElementById('quizContainer').innerHTML = '';
+      const pct = Math.round((correct/quizData.length)*100);
+      const emoji = pct >= 80 ? '🏆' : pct >= 60 ? '👍' : '📚';
+      const msg = pct >= 80 ? 'Excellent!' : pct >= 60 ? 'Achha hai!' : 'Aur practice karo!';
+      document.getElementById('scoreContainer').style.display = 'block';
+      document.getElementById('scoreContainer').innerHTML = `
+        <div class="score-card">
+          <div class="score-num">${emoji} ${pct}%</div>
+          <div class="score-label">${msg} — ${correct} out of ${quizData.length} correct</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <button class="btn primary" onclick="generateQuiz()">🔄 New Quiz</button>
+          <button class="btn" onclick="renderQuiz();document.getElementById('scoreContainer').style.display='none'" style="margin-left:8px;">👁 Review Answers</button>
+        </div>`;
+    }, 600);
+  }
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+  const content = getContent();
+  const btn = document.getElementById('chatBtn');
+  btn.disabled = true; input.disabled = true;
+  const box = document.getElementById('chatBox');
+  box.innerHTML += `<div class="msg user">${msg}</div>`;
+  const typingId = 'typing_' + Date.now();
+  box.innerHTML += `<div class="msg ai" id="${typingId}">⏳ Soch raha hoon...</div>`;
+  box.scrollTop = box.scrollHeight;
+  input.value = '';
+  const context = content ? `Yeh student ke study notes/PDF ka content hai:\n${content.slice(0,4000)}\n\n` : '';
+  try {
+    const reply = await callBackend([{ role: 'user', content: `${context}Student ka sawaal: ${msg}\n\nHinglish mein clearly aur simply samjhao. Agar formula ya definition hai toh clearly batao.` }]);
+    document.getElementById(typingId).textContent = reply;
+  } catch(e) {
+    document.getElementById(typingId).textContent = `❌ Error: ${e.message}`;
+  }
+  box.scrollTop = box.scrollHeight;
+  btn.disabled = false; input.disabled = false; input.focus();
+}
+</script>
+</body>
+</html>
